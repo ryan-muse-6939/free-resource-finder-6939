@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>找资讯技能资源 · Free Resource Finder</title><style>body{font-family:system-ui,sans-serif;max-width:1000px;margin:32px auto;padding:0 18px;line-height:1.6}li{margin:10px 0}.meta{color:#666;font-size:13px}button{padding:8px 14px}</style></head><body><h1>找资讯技能资源</h1><p>定时抓取 Hacker News 与 GitHub 上 free vps / free hosting / no credit card / free tier / agent skills 等免费资源与技能，每 30 分钟自动刷新。</p><p id="status">抓取中…</p><button onclick="load()">立即刷新</button><h2>Hacker News</h2><ul id="hn"></ul><h2>GitHub</h2><ul id="gh"></ul><script>
+const KW=['free vps','free hosting','no credit card','free tier','agent skills'];
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(id,items,at){document.getElementById(id).innerHTML=items.map(x=>'<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name)+'</a><div class="meta">来源 '+esc(x.source)+' · 关键词 '+esc(x.keyword)+' · 抓取时间 '+esc(at)+(x.desc?' · '+esc(x.desc):'')+'</div></li>').join('')||'<li>暂无结果</li>'}
+async function load(){
+ const at=new Date().toISOString();document.getElementById('status').textContent='抓取中… '+at;
+ try{const r=await fetch('/api/resources');if(r.ok){const d=await r.json();render('hn',d.items.filter(x=>x.source==='Hacker News'),d.fetchedAt);render('gh',d.items.filter(x=>x.source==='GitHub'),d.fetchedAt);document.getElementById('status').textContent='抓取时间 '+d.fetchedAt+' · 共 '+d.items.length+' 条 · 每30分钟自动刷新';return}}catch(e){}
+ let hn=[],gh=[];
+ for(const k of KW){
+  try{const d=await(await fetch('https://hn.algolia.com/api/v1/search_by_date?query='+encodeURIComponent(k)+'&tags=story&hitsPerPage=5')).json();hn.push(...d.hits.filter(h=>h.title).map(h=>({name:h.title,url:h.url||('https://news.ycombinator.com/item?id='+h.objectID),source:'Hacker News',keyword:k,desc:h.created_at})))}catch(e){}
+  try{const d=await(await fetch('https://api.github.com/search/repositories?q='+encodeURIComponent(k)+'&sort=updated&order=desc&per_page=5')).json();gh.push(...(d.items||[]).map(x=>({name:x.full_name,url:x.html_url,source:'GitHub',keyword:k,desc:(x.description||'')+' stars '+x.stargazers_count+' updated '+x.updated_at})))}catch(e){}
+ }
+ const dedup=a=>[...new Map(a.map(x=>[x.url,x])).values()];hn=dedup(hn);gh=dedup(gh);
+ render('hn',hn,at);render('gh',gh,at);
+ document.getElementById('status').textContent='抓取时间 '+at+' · 共 '+(hn.length+gh.length)+' 条 · 每30分钟自动刷新';
+}
+load();setInterval(load,30*60*1000);
+</script></body></html>
